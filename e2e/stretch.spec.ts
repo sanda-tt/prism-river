@@ -137,6 +137,28 @@ test("書き出しの待ち時間中にストレッチが失敗したら止ま�
   expect(hz).toBeLessThan(450);
 });
 
+test("無応答のストレッチ Worker が時間切れになれば書き出しのロックが解除される", async ({ page }) => {
+  await page.route(stretchWorker, (route) => route.fulfill({
+    contentType: "application/javascript",
+    body: "self.onmessage = () => {};",
+  }));
+  await load(page, [makeTone("silent-worker.wav", 440, 1)]);
+  await openPanel(page, "silent-worker");
+
+  const downloads: string[] = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+  await page.getByTestId("stretch-tempo-0.5").click();
+  await menu(page, "書き出し", "WAV で書き出す");
+  await expect(page.getByTestId("log")).toContainText("ストレッチの計算を待っています");
+  await expect(page.getByTestId("log")).toContainText(/時間内に終わりませんでした.*「等倍に戻す」/, { timeout: 16_000 });
+  expect(downloads).toEqual([]);
+
+  await page.getByTestId("stretch-reset").click();
+  const hz = wavWindowHz(await exportWav(page), 0.1, 0.9);
+  expect(hz).toBeGreaterThan(430);
+  expect(hz).toBeLessThan(450);
+});
+
 test("等倍に戻すと元の尺と音に戻る（掛け直しは元の音から）", async ({ page }) => {
   await load(page, [makeTone("back.wav", 440, 2)]);
   await openPanel(page, "back");

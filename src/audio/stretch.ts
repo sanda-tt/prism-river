@@ -1,4 +1,4 @@
-import type { StretchParams } from "../lib/stretch";
+import { normalizeStretch, type StretchParams } from "../lib/stretch";
 
 export function slicePhrase(ctx: BaseAudioContext, source: AudioBuffer, start: number, seconds: number) {
   const first = Math.min(source.length - 1, Math.max(0, Math.round(start * source.sampleRate)));
@@ -29,8 +29,20 @@ export function stretchInWorker(
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const w = new Worker(new URL("./stretchworker.ts", import.meta.url), { type: "module" });
+    // #282 と同様、返事のない Worker が書き出しを塞ぎ続けないようにする。
+    // WASM の起動に 10 秒、入出力の長い方の尺 1 秒あたりさらに 1 秒を見込む。
+    const { tempo } = normalizeStretch(params);
+    const duration = buf.duration * Math.max(1, 1 / tempo);
+    const timer = setTimeout(
+      () => done(() => reject(new Error("ストレッチが時間内に終わりませんでした"))),
+      10_000 + duration * 1_000,
+    );
+    let settled = false;
     const abort = () => done(() => reject(signal?.reason));
     const done = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
       w.terminate();
       fn();

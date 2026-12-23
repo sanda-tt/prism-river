@@ -5181,7 +5181,7 @@ export class Engine {
     }
     const failedStretch = this.tracks.find((t) => this.trackStretchErrors.has(t));
     if (failedStretch) {
-      throw new Error(`${failedStretch.name} のストレッチに失敗したため止めました（${this.trackStretchErrors.get(failedStretch)}）。移調・テンポの設定を適用し直してください。`);
+      throw new Error(`${failedStretch.name} のストレッチに失敗したため止めました（${this.trackStretchErrors.get(failedStretch)}）。設定をもう一度適用するか、移調・テンポパネルの「等倍に戻す」を押してから、もう一度書き出してください。`);
     }
     return waited ? performance.now() - t0 : null;
   }
